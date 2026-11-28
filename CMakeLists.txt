@@ -186,7 +186,7 @@ set(Launcher_LEGACY_FMLLIBS_BASE_URL "https://files.prismlauncher.org/fmllibs/" 
 ######## Set version numbers ########
 set(Launcher_VERSION_MAJOR 1)
 set(Launcher_VERSION_MINOR 0)
-set(Launcher_VERSION_PATCH 1)
+set(Launcher_VERSION_PATCH 5)
 
 set(Launcher_VERSION_NAME "${Launcher_VERSION_MAJOR}.${Launcher_VERSION_MINOR}.${Launcher_VERSION_PATCH}")
 set(Launcher_VERSION_NAME4 "${Launcher_VERSION_MAJOR}.${Launcher_VERSION_MINOR}.${Launcher_VERSION_PATCH}.0")
@@ -196,13 +196,31 @@ set(Launcher_VERSION_NAME4_COMMA "${Launcher_VERSION_MAJOR},${Launcher_VERSION_M
 set(Launcher_BUILD_PLATFORM "unknown" CACHE STRING "A short string identifying the platform that this build was built for. Only used to display in the about dialog.")
 
 # Github repo URL with releases for updater
-set(Launcher_UPDATER_GITHUB_REPO "https://github.com/PrismLauncher/PrismLauncher" CACHE STRING "Base github URL for the updater.")
+set(Launcher_UPDATER_GITHUB_REPO "https://github.com/devapurc/DvarcLauncher" CACHE STRING "Base github URL for the updater.")
 
 # Name to help updater identify valid artifacts
 set(Launcher_BUILD_ARTIFACT "" CACHE STRING "Artifact name to help the updater identify valid artifacts.")
+if(NOT Launcher_BUILD_ARTIFACT)
+    if(WIN32)
+        set(_dvarc_build_artifact "Windows-x86_64")
+    elseif(UNIX AND NOT APPLE)
+        set(_dvarc_build_artifact "Linux-x86_64")
+    endif()
+    if(CMAKE_SYSTEM_PROCESSOR MATCHES "arm64|aarch64")
+        string(REPLACE "x86_64" "arm64" _dvarc_build_artifact "${_dvarc_build_artifact}")
+    endif()
+    if(DEFINED _dvarc_build_artifact)
+        set(Launcher_BUILD_ARTIFACT "${_dvarc_build_artifact}" CACHE STRING "Artifact name to help the updater identify valid artifacts." FORCE)
+        unset(_dvarc_build_artifact)
+    endif()
+endif()
 
 # The metadata server
 set(Launcher_META_URL "https://meta.prismlauncher.org/v1/" CACHE STRING "URL to fetch Launcher's meta files from.")
+
+# The Dvarc API used to distribute locked, pre-made versions
+set(Launcher_DVARC_API_URL "https://dvarc.api.apurc.online" CACHE STRING "URL of the Dvarc API.")
+set(Launcher_DVARC_WEB_URL "https://dvarc.apurc.site" CACHE STRING "URL of the Dvarc website.")
 
 # Imgur API Client ID
 set(Launcher_IMGUR_CLIENT_ID "5b97b0713fba4a3" CACHE STRING "Client ID you can get from Imgur when you register an application")

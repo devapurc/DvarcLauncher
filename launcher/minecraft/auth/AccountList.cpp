@@ -124,6 +124,7 @@ void AccountList::addAccount(const MinecraftAccountPtr account)
             existingAccountPtr->disconnect(this);
             emit dataChanged(index(existingAccount), index(existingAccount, columnCount(QModelIndex()) - 1));
             onListChanged();
+            emit accountAdded(account);
             return;
         }
     }
@@ -137,6 +138,7 @@ void AccountList::addAccount(const MinecraftAccountPtr account)
     endInsertRows();
 
     onListChanged();
+    emit accountAdded(account);
 }
 
 void AccountList::removeAccount(QModelIndex index)

@@ -118,6 +118,9 @@ class AccountList : public QAbstractListModel {
     void defaultAccountChanged();
     void activityChanged(bool active);
 
+    /// Emitted whenever an account is added (or replaces an existing one).
+    void accountAdded(MinecraftAccountPtr account);
+
    public slots:
     /**
      * This is called when one of the accounts changes and the list needs to be updated

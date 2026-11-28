@@ -128,6 +128,16 @@ MinecraftSettingsWidget::MinecraftSettingsWidget(MinecraftInstance* instance, QW
         connect(latestVersion.get(), &Setting::SettingChanged, this, [this](const Setting&, const QVariant&) {
             m_ui->latestMCVersionGroupBox->setChecked(m_instance->settings()->get("UseLatestMinecraftVersion").toBool());
         });
+
+        // Locked instances are pre-made Dvarc versions: only the General and Java
+        // settings may be changed, and the content of the pack is fixed.
+        if (m_instance->isLocked()) {
+            while (m_ui->settingsTabs->count() > 2) {
+                m_ui->settingsTabs->removeTab(2);
+            }
+            m_ui->loaderGroup->hide();
+            m_ui->globalDataPacksGroupBox->hide();
+        }
     }
 
     m_ui->maximizedWarning->hide();

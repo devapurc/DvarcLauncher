@@ -45,6 +45,7 @@
 
 #include "DataMigrationTask.h"
 #include "java/JavaInstallList.h"
+#include "modplatform/dvarc/DvarcApiClient.h"
 #include "net/PasteUpload.h"
 #include "tasks/Task.h"
 #include "tools/GenericProfiler.h"
@@ -59,6 +60,7 @@
 #include "ui/pages/BasePageProvider.h"
 #include "ui/pages/global/APIPage.h"
 #include "ui/pages/global/AccountListPage.h"
+#include "ui/pages/global/DvarcPage.h"
 #include "ui/pages/global/AppearancePage.h"
 #include "ui/pages/global/ExternalToolsPage.h"
 #include "ui/pages/global/JavaPage.h"
@@ -102,6 +104,7 @@
 #include <QStringLiteral>
 #include <QStyleFactory>
 #include <QStyleHints>
+#include <QTimer>
 #include <QTranslator>
 #include <QWindow>
 #include <utility>
@@ -911,6 +914,12 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
         m_settings->registerSetting("ModrinthToken", "");
         m_settings->registerSetting("UserAgentOverride", "");
 
+        // Dvarc API: token of this installation and usernames owned by other installations
+        m_settings->registerSetting("DvarcAPIURL", "");
+        m_settings->registerSetting("DvarcWebURL", "");
+        m_settings->registerSetting("DvarcAPIToken", "");
+        m_settings->registerSetting("DvarcBindingConflicts", QVariant(QStringList()));
+
         // FTBApp instances
         m_settings->registerSetting("FTBAppInstancesPath", "");
 
@@ -926,6 +935,7 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
             m_globalSettingsProvider->addPage<MinecraftPage>();
             m_globalSettingsProvider->addPage<JavaPage>();
             m_globalSettingsProvider->addPage<AccountListPage>();
+            m_globalSettingsProvider->addPage<DvarcSettingsPage>();
             m_globalSettingsProvider->addPage<APIPage>();
             m_globalSettingsProvider->addPage<ExternalToolsPage>();
             m_globalSettingsProvider->addPage<ProxyPage>();
@@ -1026,6 +1036,30 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
         m_accounts->loadList();
         m_accounts->fillQueue();
         qInfo() << "<> Accounts loaded.";
+    }
+
+    // Dvarc API: obtain the installation token and bind the existing usernames
+    {
+        m_dvarcApi = std::make_unique<DvarcApiClient>(m_network.get(), m_settings.get(), getDvarcAPIURL(), this);
+
+        connect(m_accounts.get(), &AccountList::accountAdded, this, [this](const MinecraftAccountPtr& account) {
+            if (account && !account->profileName().isEmpty()) {
+                m_dvarcApi->bindUsername(account->profileName());
+            }
+        });
+
+        QTimer::singleShot(0, this, [this] {
+            m_dvarcApi->ensureToken();
+
+            QStringList usernames;
+            for (int i = 0; i < m_accounts->count(); i++) {
+                const auto account = m_accounts->at(i);
+                if (account && !account->profileName().isEmpty()) {
+                    usernames << account->profileName();
+                }
+            }
+            m_dvarcApi->syncAccounts(usernames);
+        });
     }
 
     // init the http meta cache
@@ -1975,6 +2009,22 @@ QString Application::getUserAgent()
     }
 
     return BuildConfig.USER_AGENT;
+}
+
+QString Application::getDvarcAPIURL()
+{
+    QString url = m_settings->get("DvarcAPIURL").toString().trimmed();
+    if (!url.isEmpty()) {
+        return url;
+    }
+
+    return BuildConfig.DVARC_API_URL;
+}
+
+QString Application::getDvarcWebURL()
+{
+    const QString url = m_settings->get("DvarcWebURL").toString().trimmed();
+    return url.isEmpty() ? BuildConfig.DVARC_WEB_URL : url;
 }
 
 bool Application::handleDataMigration(const QString& currentData, const QString& oldData, const QString& name, const QString& configFile)

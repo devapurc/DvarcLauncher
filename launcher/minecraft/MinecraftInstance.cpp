@@ -55,6 +55,8 @@
 #include "launch/steps/QuitAfterGameStop.h"
 #include "launch/steps/TextPrint.h"
 
+#include "modplatform/dvarc/DvarcIntegrityTask.h"
+
 #include "minecraft/auth/AccountList.h"
 #include "minecraft/launch/AutoInstallJava.h"
 #include "minecraft/launch/ClaimAccount.h"
@@ -1159,6 +1161,11 @@ LaunchTask* MinecraftInstance::createLaunchTask(AuthSessionPtr session, Minecraf
     // create the .minecraft folder and server-resource-packs (workaround for Minecraft bug MCL-3732)
     {
         process->appendStep(makeShared<CreateGameFolders>(pptr));
+    }
+
+    // locked Dvarc versions are verified (and repaired) before the game starts
+    if (isLocked()) {
+        process->appendStep(makeShared<TaskStepWrapper>(pptr, makeShared<DvarcIntegrityTask>(instanceRoot())));
     }
 
     if (!targetToJoin && settings()->get("JoinServerOnLaunch").toBool()) {

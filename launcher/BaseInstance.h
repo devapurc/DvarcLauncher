@@ -167,6 +167,9 @@ class BaseInstance : public QObject {
     QString getManagedPackVersionName() const;
     void setManagedPack(const QString& type, const QString& id, const QString& name, const QString& versionId, const QString& version);
 
+    /// A locked instance is a pre-made Dvarc version: it can only be played, not edited.
+    bool isLocked() const;
+
     virtual QStringList extraArguments();
 
     /// Traits. Normally inside the version, depends on instance implementation.

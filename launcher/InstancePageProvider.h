@@ -28,6 +28,15 @@ class InstancePageProvider : protected QObject, public BasePageProvider {
     {
         QList<BasePage*> values;
         values.append(new LogPage(inst));
+
+        // Locked instances are pre-made Dvarc versions: the user can only play them,
+        // change the Java/RAM settings and read the logs.
+        if (inst->isLocked()) {
+            values.append(new InstanceSettingsPage(inst));
+            values.append(new OtherLogsPage("logs", tr("Other Logs"), "Other-Logs", inst));
+            return values;
+        }
+
         values.append(new VersionPage(inst));
         values.append(ManagedPackPage::createPage(inst));
         auto modsPage = new ModFolderPage(inst, inst->loaderModList());

@@ -1681,7 +1681,7 @@ void MainWindow::instanceChanged(const QModelIndex& current, [[maybe_unused]] co
         ui->actionLaunchInstance->setEnabled(m_selectedInstance->canLaunch());
 
         ui->actionKillInstance->setEnabled(m_selectedInstance->isRunning());
-        ui->actionExportInstance->setEnabled(m_selectedInstance->canExport());
+        ui->actionExportInstance->setEnabled(m_selectedInstance->canExport() && !m_selectedInstance->isLocked());
         m_nameLabel->setText(m_selectedInstance->name());
         m_statusLeft->setText(m_selectedInstance->getStatusbarDescription());
         updateStatusCenter();
@@ -1778,12 +1778,14 @@ void MainWindow::updateStatusCenter()
 // Actions that also require other conditions (e.g. a running instance) won't be changed.
 void MainWindow::setInstanceActionsEnabled(bool enabled)
 {
+    const bool locked = m_selectedInstance && m_selectedInstance->isLocked();
     ui->actionEditInstance->setEnabled(enabled);
     ui->actionChangeInstGroup->setEnabled(enabled);
     ui->actionViewSelectedInstFolder->setEnabled(enabled);
-    ui->actionExportInstance->setEnabled(enabled);
+    // Locked Dvarc versions are distributed by the API: they cannot be exported or cloned.
+    ui->actionExportInstance->setEnabled(enabled && !locked);
     ui->actionDeleteInstance->setEnabled(enabled);
-    ui->actionCopyInstance->setEnabled(enabled);
+    ui->actionCopyInstance->setEnabled(enabled && !locked);
     ui->actionCreateInstanceShortcut->setEnabled(enabled);
 }
 

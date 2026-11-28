@@ -164,6 +164,12 @@ class Config {
      */
     QString META_URL;
 
+    /**
+     * Base URL of the Dvarc API that serves the locked versions.
+     */
+    QString DVARC_API_URL;
+    QString DVARC_WEB_URL;
+
     QString GLFW_LIBRARY_NAME;
     QString OPENAL_LIBRARY_NAME;
     QString SDL_LIBRARY_NAME;

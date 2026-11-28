@@ -132,6 +132,9 @@ BaseInstance::BaseInstance(SettingsObject* globalSettings, std::unique_ptr<Setti
     m_settings->registerSetting("ManagedPackVersionName", "");
     m_settings->registerSetting("ManagedPackURL", "");
 
+    // Dvarc: pre-made versions are locked and cannot be edited or extended
+    m_settings->registerSetting("Locked", false);
+
     m_settings->registerSetting("Profiler", "");
 }
 
@@ -158,6 +161,11 @@ QString BaseInstance::getPostExitCommand()
 bool BaseInstance::isManagedPack() const
 {
     return m_settings->get("ManagedPack").toBool();
+}
+
+bool BaseInstance::isLocked() const
+{
+    return m_settings->get("Locked").toBool();
 }
 
 QString BaseInstance::getManagedPackType() const

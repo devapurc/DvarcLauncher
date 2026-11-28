@@ -494,6 +494,15 @@ set(API_SOURCES
 
     modplatform/helpers/ExportToModList.h
     modplatform/helpers/ExportToModList.cpp
+
+    modplatform/dvarc/DvarcApiClient.h
+    modplatform/dvarc/DvarcApiClient.cpp
+    modplatform/dvarc/DvarcManifest.h
+    modplatform/dvarc/DvarcManifest.cpp
+    modplatform/dvarc/DvarcInstanceCreationTask.h
+    modplatform/dvarc/DvarcInstanceCreationTask.cpp
+    modplatform/dvarc/DvarcIntegrityTask.h
+    modplatform/dvarc/DvarcIntegrityTask.cpp
 )
 
 set(FTB_SOURCES
@@ -924,6 +933,9 @@ SET(LAUNCHER_SOURCES
     # GUI - global settings pages
     ui/pages/global/AccountListPage.cpp
     ui/pages/global/AccountListPage.h
+
+    ui/pages/global/DvarcPage.cpp
+    ui/pages/global/DvarcPage.h
     ui/pages/global/ExternalToolsPage.cpp
     ui/pages/global/ExternalToolsPage.h
     ui/pages/global/JavaPage.cpp
@@ -1016,6 +1028,9 @@ SET(LAUNCHER_SOURCES
     ui/pages/modplatform/technic/TechnicModel.h
     ui/pages/modplatform/technic/TechnicPage.cpp
     ui/pages/modplatform/technic/TechnicPage.h
+
+    ui/pages/modplatform/dvarc/DvarcPage.cpp
+    ui/pages/modplatform/dvarc/DvarcPage.h
 
     ui/pages/modplatform/ImportPage.cpp
     ui/pages/modplatform/ImportPage.h

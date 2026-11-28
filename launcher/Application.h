@@ -74,6 +74,7 @@ class ThemeManager;
 class IconTheme;
 class BaseInstance;
 class MinecraftInstance;
+class DvarcApiClient;
 
 class LogModel;
 
@@ -164,6 +165,11 @@ class Application : public QApplication {
     QString getModrinthAPIToken();
     QString getUserAgent();
 
+    /// Client for the Dvarc API that serves the locked versions.
+    DvarcApiClient* dvarcApi() const { return m_dvarcApi.get(); }
+    QString getDvarcAPIURL();
+    QString getDvarcWebURL();
+
     /// this is the root of the 'installation'. Used for automatic updates
     const QString& root() { return m_rootPath; }
 
@@ -245,6 +251,7 @@ class Application : public QApplication {
 
     std::unique_ptr<ExternalUpdater> m_updater;
     std::unique_ptr<AccountList> m_accounts;
+    std::unique_ptr<DvarcApiClient> m_dvarcApi;
 
     std::unique_ptr<HttpMetaCache> m_metacache;
     std::unique_ptr<Meta::Index> m_metadataIndex;
