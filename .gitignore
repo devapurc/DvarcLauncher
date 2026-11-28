@@ -28,6 +28,9 @@ compile_commands.json
 build
 /build-*
 
+# Release distributions
+/dist/
+
 # Install dirs
 install
 /install-*
@@ -62,3 +65,4 @@ flatbuild
 
 # Snap
 *.snap
+aqtinstall.log
