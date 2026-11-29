@@ -76,8 +76,11 @@ void NetJob::executeNextSubTask()
     if (isRunning() && m_queue.isEmpty() && m_doing.isEmpty() && !m_failed.isEmpty() && m_try <= m_maxTries) {
         m_try += 1;
         m_failed.removeIf([this](QHash<Task*, Task::Ptr>::iterator task) {
-            // there is no point in retying on 404 Not Found
-            if (static_cast<Net::Request*>(task->get())->replyStatusCode() == 404) {
+            const int status = static_cast<Net::Request*>(task->get())->replyStatusCode();
+            // there is no point in retrying on 404 Not Found, and authentication
+            // failures must be handled by refreshing credentials, not by blindly
+            // repeating the same request.
+            if (status == 404 || status == 401) {
                 return false;
             }
             m_done.remove(task->get());

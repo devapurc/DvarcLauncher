@@ -22,6 +22,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QNetworkAccessManager>
+#include <QNetworkReply>
 #include <QUrlQuery>
 
 #include <memory>
@@ -50,6 +51,22 @@ QString statusText(int status, const QString& error)
         return DvarcApiClient::tr("The Dvarc API responded with HTTP status %1").arg(status);
     }
     return DvarcApiClient::tr("Could not connect to the Dvarc API");
+}
+
+int replyStatus(Net::Request* action)
+{
+    const int status = action->replyStatusCode();
+    if (status > 0) {
+        return status;
+    }
+    // Qt turns a 401 into AuthenticationRequiredError and, when no credentials
+    // are available, may leave the HTTP status attribute unset. Treat it as a
+    // 401 so the client can refresh the token instead of surfacing a network
+    // error to the user.
+    if (action->error() == QNetworkReply::AuthenticationRequiredError) {
+        return 401;
+    }
+    return status;
 }
 }  // namespace
 
@@ -130,8 +147,10 @@ void DvarcApiClient::getRaw(const QUrl& url, bool withToken, RawCallback callbac
 {
     auto job = makeShared<NetJob>(QString("Dvarc::GET %1").arg(url.path()), m_network);
     auto [action, response] = Net::Request::makeByteArray(url);
-    // The client refreshes the token itself: do not retry failing API calls blindly.
+    // The client refreshes the token itself: do not retry failing API calls blindly
+    // and do not show the generic retry dialog for them.
     action->enableAutoRetry(false);
+    job->setAskRetry(false);
 
     if (withToken && !m_token.isEmpty()) {
         auto headers = std::make_unique<Net::RawHeaderProxy>();
@@ -150,7 +169,7 @@ void DvarcApiClient::getRaw(const QUrl& url, bool withToken, RawCallback callbac
         QMetaObject::invokeMethod(
             this,
             [this, jobPtr, actionPtr, response, callback]() {
-                const int status = actionPtr->replyStatusCode();
+                const int status = replyStatus(actionPtr);
                 QByteArray body = std::move(*response);
                 releaseJob(jobPtr);
                 callback(status, body, QString());
@@ -161,7 +180,7 @@ void DvarcApiClient::getRaw(const QUrl& url, bool withToken, RawCallback callbac
         QMetaObject::invokeMethod(
             this,
             [this, jobPtr, actionPtr, response, callback, reason]() {
-                const int status = actionPtr->replyStatusCode();
+                const int status = replyStatus(actionPtr);
                 QByteArray body = std::move(*response);
                 releaseJob(jobPtr);
                 // 4xx responses still carry a JSON body with the error details
@@ -290,6 +309,7 @@ void DvarcApiClient::downloadFileImpl(const QUrl& url, const QString& path, Call
 {
     auto job = makeShared<NetJob>(QString("Dvarc::Download %1").arg(url.fileName()), m_network);
     auto action = Net::Request::makeFile(url, path);
+    job->setAskRetry(false);
 
     if (!m_token.isEmpty()) {
         auto headers = std::make_unique<Net::RawHeaderProxy>();
@@ -307,7 +327,7 @@ void DvarcApiClient::downloadFileImpl(const QUrl& url, const QString& path, Call
         QMetaObject::invokeMethod(
             this,
             [this, jobPtr, actionPtr, callback]() {
-                const int status = actionPtr->replyStatusCode();
+                const int status = replyStatus(actionPtr);
                 releaseJob(jobPtr);
                 Response response;
                 response.ok = true;
@@ -320,7 +340,7 @@ void DvarcApiClient::downloadFileImpl(const QUrl& url, const QString& path, Call
         QMetaObject::invokeMethod(
             this,
             [this, jobPtr, actionPtr, callback, allowTokenRefresh, url, path, reason]() {
-                const int status = actionPtr->replyStatusCode();
+                const int status = replyStatus(actionPtr);
                 releaseJob(jobPtr);
 
                 if (status == 401 && allowTokenRefresh) {
