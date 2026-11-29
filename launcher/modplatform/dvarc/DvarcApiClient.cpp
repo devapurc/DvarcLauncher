@@ -444,17 +444,10 @@ void DvarcApiClient::handleBindResult(const QString& username, int status, const
     if (status == 409) {
         const auto obj = QJsonDocument::fromJson(body).object();
         const QString owner = obj.value("username").toString();
-        const bool discarded = obj.value("discarded").toBool(false);
 
-        qWarning() << "Dvarc: account" << username << "is already bound to another installation (owner:" << owner
-                   << ", discarded token:" << discarded << ")";
+        qWarning() << "Dvarc: account" << username << "is already bound to another installation (owner:" << owner << ")";
         addConflict(username);
-        emit bindingConflict(username, owner, discarded);
-
-        if (discarded) {
-            // The API deleted our token because it had no other accounts.
-            clearToken();
-        }
+        emit bindingConflict(username, owner, false);
     } else if (isSuccess(status)) {
         const QString state = QJsonDocument::fromJson(body).object().value("status").toString("bound");
         qInfo() << "Dvarc: account" << username << "bound (" << state << ")";

@@ -42,8 +42,8 @@ class SettingsObject;
  *
  * Binding rules are enforced server side: the first installation that binds a
  * username owns it. When another installation tries to bind the same username
- * it gets a 409 and, if that installation had no other accounts, its token is
- * discarded. The client remembers those usernames in
+ * it gets a 409. The token remains available so other accounts from the same
+ * installation can still be linked. The client remembers those usernames in
  * ``DvarcBindingConflicts`` so it never retries them automatically.
  */
 class DvarcApiClient : public QObject {
