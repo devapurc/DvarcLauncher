@@ -229,9 +229,6 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
     // hide, disable and show stuff
     {
         ui->actionReportBug->setVisible(!BuildConfig.BUG_TRACKER_URL.isEmpty());
-        ui->actionMATRIX->setVisible(!BuildConfig.MATRIX_URL.isEmpty());
-        ui->actionDISCORD->setVisible(!BuildConfig.DISCORD_URL.isEmpty());
-        ui->actionREDDIT->setVisible(!BuildConfig.SUBREDDIT_URL.isEmpty());
 
         ui->actionCheckUpdate->setVisible(APPLICATION->updaterEnabled());
 
@@ -1134,21 +1131,6 @@ void MainWindow::processURLs(QList<QUrl> urls)
                 break;
         }
     }
-}
-
-void MainWindow::on_actionREDDIT_triggered()
-{
-    DesktopServices::openUrl(QUrl(BuildConfig.SUBREDDIT_URL));
-}
-
-void MainWindow::on_actionDISCORD_triggered()
-{
-    DesktopServices::openUrl(QUrl(BuildConfig.DISCORD_URL));
-}
-
-void MainWindow::on_actionMATRIX_triggered()
-{
-    DesktopServices::openUrl(QUrl(BuildConfig.MATRIX_URL));
 }
 
 void MainWindow::on_actionChangeInstIcon_triggered()

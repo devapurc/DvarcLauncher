@@ -93,12 +93,6 @@ class MainWindow : public QMainWindow {
 
     void on_actionAddInstance_triggered();
 
-    void on_actionREDDIT_triggered();
-
-    void on_actionMATRIX_triggered();
-
-    void on_actionDISCORD_triggered();
-
     void on_actionCopyInstance_triggered();
 
     void on_actionChangeInstGroup_triggered();

@@ -96,7 +96,7 @@ QIcon DvarcPage::icon() const
 
 void DvarcPage::retranslate()
 {
-    m_headerLabel->setText(tr("Locked versions published by the Dvarc API. They include their own mods, resource packs and "
+    m_headerLabel->setText(tr("Locked versions published by Dvarc Studios. They include their own mods, resource packs and "
                               "shader packs and cannot be edited after installation."));
     m_search->setPlaceholderText(tr("Search versions"));
     if (m_details->text().isEmpty()) {

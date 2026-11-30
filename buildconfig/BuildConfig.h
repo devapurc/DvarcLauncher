@@ -165,9 +165,6 @@ class Config {
 
     QString BUG_TRACKER_URL;
     QString TRANSLATIONS_URL;
-    QString MATRIX_URL;
-    QString DISCORD_URL;
-    QString SUBREDDIT_URL;
 
     QString DEFAULT_RESOURCE_BASE = "https://resources.download.minecraft.net/";
     QString LIBRARY_BASE = "https://libraries.minecraft.net/";
