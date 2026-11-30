@@ -1376,6 +1376,9 @@ if(Launcher_BUILD_UPDATER)
 
     add_executable("${Launcher_Name}_updater" WIN32 updater/prismupdater/updater_main.cpp)
     target_sources("${Launcher_Name}_updater" PRIVATE updater/prismupdater/updater.exe.manifest)
+    if(WIN32 AND DEFINED Launcher_UpdaterRC)
+        target_sources("${Launcher_Name}_updater" PRIVATE ${Launcher_UpdaterRC})
+    endif()
     target_link_libraries("${Launcher_Name}_updater" prism_updater_logic)
 
     if(${Launcher_USE_PCH})
@@ -1423,6 +1426,9 @@ if(WIN32 OR (DEFINED Launcher_BUILD_FILELINKER AND Launcher_BUILD_FILELINKER))
 
     add_executable("${Launcher_Name}_filelink" WIN32 filelink/filelink_main.cpp)
     target_sources("${Launcher_Name}_filelink" PRIVATE filelink/filelink.exe.manifest)
+    if(WIN32 AND DEFINED Launcher_FileLinkRC)
+        target_sources("${Launcher_Name}_filelink" PRIVATE ${Launcher_FileLinkRC})
+    endif()
 
     if(${Launcher_USE_PCH})
         target_precompile_headers("${Launcher_Name}_filelink" REUSE_FROM filelink_logic)
