@@ -30,7 +30,7 @@
    <item>
     <widget class="QLabel" name="label_2">
      <property name="text">
-      <string>You can add a Microsoft account (recommended if you own Minecraft) or an offline account. Offline accounts let you play without a Microsoft account.</string>
+      <string>You can add a Microsoft account (recommended if you own Minecraft) or an offline account (non-premium). Offline accounts let you play without a Microsoft account.</string>
      </property>
      <property name="wordWrap">
       <bool>true</bool>
@@ -54,7 +54,7 @@
    <item>
     <widget class="QPushButton" name="pushButtonOffline">
      <property name="text">
-      <string>Add offline account</string>
+      <string>Add offline account (non-premium)</string>
      </property>
     </widget>
    </item>
