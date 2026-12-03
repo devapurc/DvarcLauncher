@@ -71,6 +71,11 @@ std::optional<DvarcManifest> DvarcManifest::fromDetailJson(const QByteArray& dat
     manifest.apiBaseUrl = root.value("api").toString(apiBaseUrl);
     manifest.restricted = root.value("restricted").toBool(false);
 
+    const auto editable = root.value("editable").toObject();
+    manifest.editable.mods = editable.value("mods").toBool(false);
+    manifest.editable.resourcepacks = editable.value("resourcepacks").toBool(false);
+    manifest.editable.shaderpacks = editable.value("shaderpacks").toBool(false);
+
     const auto loader = root.value("loader").toObject();
     manifest.loaderType = loader.value("type").toString("vanilla");
     manifest.loaderVersion = loader.value("version").toString();
@@ -126,6 +131,11 @@ QJsonObject DvarcManifest::toJson() const
     loader.insert("type", loaderType);
     loader.insert("version", loaderVersion.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(loaderVersion));
 
+    QJsonObject editableObject;
+    editableObject.insert("mods", editable.mods);
+    editableObject.insert("resourcepacks", editable.resourcepacks);
+    editableObject.insert("shaderpacks", editable.shaderpacks);
+
     QJsonObject root;
     root.insert("formatVersion", 1);
     root.insert("id", id);
@@ -137,6 +147,7 @@ QJsonObject DvarcManifest::toJson() const
     root.insert("memory", memory);
     root.insert("iconUrl", iconUrl);
     root.insert("restricted", restricted);
+    root.insert("editable", editableObject);
     root.insert("api", apiBaseUrl);
     root.insert("files", fileArray);
     return root;

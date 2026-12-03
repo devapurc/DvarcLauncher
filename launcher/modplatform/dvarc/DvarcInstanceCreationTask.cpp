@@ -131,8 +131,12 @@ void DvarcInstanceCreationTask::createInstance()
         return;
     }
 
-    // Locked instances cannot be edited from the UI.
+    // Locked instances cannot be edited from the UI, but the version may allow
+    // the player to add their own files to individual categories.
     m_newInstance->settings()->set("Locked", true);
+    m_newInstance->settings()->set("DvarcEditableMods", m_manifest.editable.mods);
+    m_newInstance->settings()->set("DvarcEditableResourcePacks", m_manifest.editable.resourcepacks);
+    m_newInstance->settings()->set("DvarcEditableShaderPacks", m_manifest.editable.shaderpacks);
 
     const int memoryMb = memoryToMb(m_manifest.memory);
     if (memoryMb > 0) {

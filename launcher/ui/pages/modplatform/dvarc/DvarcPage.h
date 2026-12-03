@@ -43,6 +43,9 @@ struct DvarcVersionSummary {
     qint64 size = 0;
     int fileCount = 0;
     bool restricted = false;
+    bool editableMods = false;
+    bool editableResourcePacks = false;
+    bool editableShaderPacks = false;
 };
 
 /*!

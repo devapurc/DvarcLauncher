@@ -132,8 +132,12 @@ BaseInstance::BaseInstance(SettingsObject* globalSettings, std::unique_ptr<Setti
     m_settings->registerSetting("ManagedPackVersionName", "");
     m_settings->registerSetting("ManagedPackURL", "");
 
-    // Dvarc: pre-made versions are locked and cannot be edited or extended
+    // Dvarc: pre-made versions are locked and cannot be edited or extended.
+    // Each category can still be opened for the player to add their own files.
     m_settings->registerSetting("Locked", false);
+    m_settings->registerSetting("DvarcEditableMods", false);
+    m_settings->registerSetting("DvarcEditableResourcePacks", false);
+    m_settings->registerSetting("DvarcEditableShaderPacks", false);
 
     m_settings->registerSetting("Profiler", "");
 }
@@ -166,6 +170,21 @@ bool BaseInstance::isManagedPack() const
 bool BaseInstance::isLocked() const
 {
     return m_settings->get("Locked").toBool();
+}
+
+bool BaseInstance::isDvarcModsEditable() const
+{
+    return m_settings->get("DvarcEditableMods").toBool();
+}
+
+bool BaseInstance::isDvarcResourcePacksEditable() const
+{
+    return m_settings->get("DvarcEditableResourcePacks").toBool();
+}
+
+bool BaseInstance::isDvarcShaderPacksEditable() const
+{
+    return m_settings->get("DvarcEditableShaderPacks").toBool();
 }
 
 QString BaseInstance::getManagedPackType() const

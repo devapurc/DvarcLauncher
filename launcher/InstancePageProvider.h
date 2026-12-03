@@ -29,10 +29,25 @@ class InstancePageProvider : protected QObject, public BasePageProvider {
         QList<BasePage*> values;
         values.append(new LogPage(inst));
 
-        // Locked instances are pre-made Dvarc versions: the user can only play them,
-        // change the Java/RAM settings and read the logs.
+        // Locked instances are pre-made Dvarc versions: the loader and Minecraft
+        // version are fixed. Content categories may still be extended by the
+        // player, and the ones that are not are shown as read-only.
         if (inst->isLocked()) {
             values.append(new InstanceSettingsPage(inst));
+
+            auto* modsPage = new ModFolderPage(inst, inst->loaderModList());
+            modsPage->setFilter("%1 (*.zip *.jar *.litemod *.nilmod)");
+            modsPage->setReadOnly(!inst->isDvarcModsEditable());
+            values.append(modsPage);
+
+            auto* resourcePacksPage = new ResourcePackPage(inst, inst->resourcePackList());
+            resourcePacksPage->setReadOnly(!inst->isDvarcResourcePacksEditable());
+            values.append(resourcePacksPage);
+
+            auto* shaderPacksPage = new ShaderPackPage(inst, inst->shaderPackList());
+            shaderPacksPage->setReadOnly(!inst->isDvarcShaderPacksEditable());
+            values.append(shaderPacksPage);
+
             values.append(new OtherLogsPage("logs", tr("Other Logs"), "Other-Logs", inst));
             return values;
         }

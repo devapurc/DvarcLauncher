@@ -35,6 +35,13 @@ class ExternalResourcesPage : public QMainWindow, public BasePage {
 
     void retranslate() override;
 
+    /*!
+     * Makes the page read-only: files are still listed, but they cannot be
+     * added, removed, enabled, disabled or updated.
+     */
+    void setReadOnly(bool readOnly);
+    bool isReadOnly() const { return m_readOnly; }
+
    protected:
     bool event(QEvent* ev) override;
     bool eventFilter(QObject* obj, QEvent* ev) override;
@@ -76,4 +83,5 @@ class ExternalResourcesPage : public QMainWindow, public BasePage {
 
     QString m_fileSelectionFilter;
     QString m_viewFilter;
+    bool m_readOnly = false;
 };

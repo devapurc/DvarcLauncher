@@ -176,8 +176,21 @@ void ExternalResourcesPage::retranslate()
     m_ui->retranslateUi(this);
 }
 
+void ExternalResourcesPage::setReadOnly(bool readOnly)
+{
+    m_readOnly = readOnly;
+    if (m_readOnly) {
+        m_ui->treeView->setAcceptDrops(false);
+        m_ui->treeView->setDragDropMode(QAbstractItemView::NoDragDrop);
+    }
+    updateActions();
+}
+
 void ExternalResourcesPage::itemActivated(const QModelIndex& /*unused*/)
 {
+    if (m_readOnly) {
+        return;
+    }
     auto selection = m_filterModel->mapSelectionToSource(m_ui->treeView->selectionModel()->selection());
     m_model->setResourceEnabled(selection.indexes(), EnableAction::TOGGLE);
 }
@@ -195,15 +208,17 @@ bool ExternalResourcesPage::shouldDisplay() const
 
 bool ExternalResourcesPage::listFilter(QKeyEvent* keyEvent)
 {
-    switch (keyEvent->key()) {
-        case Qt::Key_Delete:
-            removeItem();
-            return true;
-        case Qt::Key_Plus:
-            addItem();
-            return true;
-        default:
-            break;
+    if (!m_readOnly) {
+        switch (keyEvent->key()) {
+            case Qt::Key_Delete:
+                removeItem();
+                return true;
+            case Qt::Key_Plus:
+                addItem();
+                return true;
+            default:
+                break;
+        }
     }
     return QWidget::eventFilter(m_ui->treeView, keyEvent);
 }
@@ -233,6 +248,9 @@ bool ExternalResourcesPage::eventFilter(QObject* obj, QEvent* ev)
 
 void ExternalResourcesPage::addItem()
 {
+    if (m_readOnly) {
+        return;
+    }
     auto list = GuiUtil::browseForFiles(
         helpPage(), tr("Select %1", "Select whatever type of files the page contains. Example: 'Loader Mods'").arg(displayName()),
         m_fileSelectionFilter.arg(displayName()), APPLICATION->settings()->get("CentralModsDir").toString(), this->parentWidget());
@@ -246,6 +264,9 @@ void ExternalResourcesPage::addItem()
 
 void ExternalResourcesPage::removeItem()
 {
+    if (m_readOnly) {
+        return;
+    }
     auto selection = m_filterModel->mapSelectionToSource(m_ui->treeView->selectionModel()->selection());
 
     int count = 0;
@@ -291,6 +312,9 @@ void ExternalResourcesPage::removeItem()
 
 void ExternalResourcesPage::removeItems(const QItemSelection& selection)
 {
+    if (m_readOnly) {
+        return;
+    }
     if (m_instance != nullptr && m_instance->isRunning()) {
         auto response = CustomMessageBox::selectable(this, tr("Confirm Delete"),
                                                      tr("If you remove this resource while the game is running it may crash your game.\n"
@@ -307,12 +331,18 @@ void ExternalResourcesPage::removeItems(const QItemSelection& selection)
 
 void ExternalResourcesPage::enableItem()
 {
+    if (m_readOnly) {
+        return;
+    }
     auto selection = m_filterModel->mapSelectionToSource(m_ui->treeView->selectionModel()->selection());
     m_model->setResourceEnabled(selection.indexes(), EnableAction::ENABLE);
 }
 
 void ExternalResourcesPage::disableItem()
 {
+    if (m_readOnly) {
+        return;
+    }
     auto selection = m_filterModel->mapSelectionToSource(m_ui->treeView->selectionModel()->selection());
     m_model->setResourceEnabled(selection.indexes(), EnableAction::DISABLE);
 }
@@ -352,6 +382,19 @@ void ExternalResourcesPage::updateActions()
     const bool allSelectedUpdatesLocked =
         hasSelection && std::ranges::all_of(selectedResources, [](Resource* resource) { return resource->lockUpdate(); });
 
+    m_ui->actionViewHomepage->setEnabled(hasSelection && std::any_of(selectedResources.begin(), selectedResources.end(),
+                                                                     [](Resource* resource) { return !resource->homepage().isEmpty(); }));
+
+    if (m_readOnly) {
+        for (auto* action : { m_ui->actionAddItem, m_ui->actionRemoveItem, m_ui->actionEnableItem, m_ui->actionDisableItem,
+                              m_ui->actionDownloadItem, m_ui->actionUpdateItem, m_ui->actionResetItemMetadata,
+                              m_ui->actionVerifyItemDependencies, m_ui->actionExportMetadata, m_ui->actionChangeVersion,
+                              m_ui->actionLockUpdates, m_ui->actionUnlockUpdates }) {
+            action->setEnabled(false);
+        }
+        return;
+    }
+
     m_ui->actionUpdateItem->setEnabled(!m_model->empty() && !allSelectedUpdatesLocked);
     m_ui->actionResetItemMetadata->setEnabled(hasSelection);
 
@@ -360,9 +403,6 @@ void ExternalResourcesPage::updateActions()
     m_ui->actionRemoveItem->setEnabled(hasSelection);
     m_ui->actionEnableItem->setEnabled(hasSelection);
     m_ui->actionDisableItem->setEnabled(hasSelection);
-
-    m_ui->actionViewHomepage->setEnabled(hasSelection && std::any_of(selectedResources.begin(), selectedResources.end(),
-                                                                     [](Resource* resource) { return !resource->homepage().isEmpty(); }));
 
     m_ui->actionLockUpdates->setEnabled(hasUpdatesUnlocked);
     m_ui->actionUnlockUpdates->setEnabled(hasUpdatesLocked);
@@ -399,6 +439,9 @@ QString ExternalResourcesPage::extraHeaderInfoString()
 
 void ExternalResourcesPage::lockUpdates()
 {
+    if (m_readOnly) {
+        return;
+    }
     auto selection = m_filterModel->mapSelectionToSource(m_ui->treeView->selectionModel()->selection());
     m_model->setUpdateLock(selection.indexes(), EnableAction::ENABLE);
     updateActions();
@@ -406,6 +449,9 @@ void ExternalResourcesPage::lockUpdates()
 
 void ExternalResourcesPage::unlockUpdates()
 {
+    if (m_readOnly) {
+        return;
+    }
     auto selection = m_filterModel->mapSelectionToSource(m_ui->treeView->selectionModel()->selection());
     m_model->setUpdateLock(selection.indexes(), EnableAction::DISABLE);
     updateActions();

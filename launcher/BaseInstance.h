@@ -170,6 +170,11 @@ class BaseInstance : public QObject {
     /// A locked instance is a pre-made Dvarc version: it can only be played, not edited.
     bool isLocked() const;
 
+    /// Whether the player may add their own files to each Dvarc category.
+    bool isDvarcModsEditable() const;
+    bool isDvarcResourcePacksEditable() const;
+    bool isDvarcShaderPacksEditable() const;
+
     virtual QStringList extraArguments();
 
     /// Traits. Normally inside the version, depends on instance implementation.

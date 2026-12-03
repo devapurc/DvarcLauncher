@@ -26,6 +26,16 @@
 #include <optional>
 
 /*!
+ * Categories the player may extend with their own files after installing a
+ * Dvarc version. Categories not listed here are read-only.
+ */
+struct DvarcEditable {
+    bool mods = false;
+    bool resourcepacks = false;
+    bool shaderpacks = false;
+};
+
+/*!
  * One file of a locked Dvarc version.
  */
 struct DvarcFile {
@@ -54,6 +64,7 @@ struct DvarcManifest {
     QString apiBaseUrl;
     int java = 0;
     bool restricted = false;
+    DvarcEditable editable;
     QList<DvarcFile> files;
 
     /*!

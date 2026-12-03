@@ -27,6 +27,7 @@
 #include <QListWidget>
 #include <QPointer>
 #include <QProgressBar>
+#include <QStringList>
 #include <QUrl>
 #include <QVBoxLayout>
 
@@ -96,8 +97,8 @@ QIcon DvarcPage::icon() const
 
 void DvarcPage::retranslate()
 {
-    m_headerLabel->setText(tr("Locked versions published by Dvarc Studios. They include their own mods, resource packs and "
-                              "shader packs and cannot be edited after installation."));
+    m_headerLabel->setText(tr("Versions published by Dvarc Studios. Some of them let you add your own mods, resource "
+                              "packs or shader packs; the rest of the pack stays fixed."));
     m_search->setPlaceholderText(tr("Search versions"));
     if (m_details->text().isEmpty()) {
         m_details->setText(tr("Select a version to see its details."));
@@ -165,6 +166,11 @@ void DvarcPage::populateList(const QByteArray& payload, const QString& error)
         summary.size = static_cast<qint64>(object.value("size").toDouble());
         summary.fileCount = object.value("fileCount").toInt();
         summary.restricted = object.value("restricted").toBool(false);
+
+        const auto editable = object.value("editable").toObject();
+        summary.editableMods = editable.value("mods").toBool(false);
+        summary.editableResourcePacks = editable.value("resourcepacks").toBool(false);
+        summary.editableShaderPacks = editable.value("shaderpacks").toBool(false);
 
         const auto loader = object.value("loader").toObject();
         summary.loaderType = loader.value("type").toString("vanilla");
@@ -320,6 +326,24 @@ void DvarcPage::showSummary(const DvarcVersionSummary& summary)
     if (summary.restricted) {
         text += QStringLiteral("<br/><i>%1</i>").arg(tr("Only available to certain accounts."));
     }
+
+    QStringList editableCategories;
+    if (summary.editableMods) {
+        editableCategories << tr("mods");
+    }
+    if (summary.editableResourcePacks) {
+        editableCategories << tr("resource packs");
+    }
+    if (summary.editableShaderPacks) {
+        editableCategories << tr("shader packs");
+    }
+    if (editableCategories.isEmpty()) {
+        text += QStringLiteral("<br/><i>%1</i>").arg(tr("Fully locked: you cannot add or remove files."));
+    } else {
+        text += QStringLiteral("<br/>%1").arg(
+            tr("You can add your own: %1.").arg(editableCategories.join(QStringLiteral(", "))));
+    }
+
     if (!summary.description.isEmpty()) {
         text += QStringLiteral("<br/>%1").arg(summary.description.toHtmlEscaped());
     }
