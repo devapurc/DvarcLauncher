@@ -16,16 +16,21 @@
 - Development builds are published in the
   [GitHub Actions](https://github.com/devapurc/DvarcLauncher/actions) tab.
 
-## Dvarc locked versions
+## Dvarc versions
 
-Locked versions are downloaded from the Dvarc API and verified with a SHA-256 manifest on
-every launch. In a locked instance the launcher only exposes:
+Dvarc versions are downloaded from the Dvarc API and verified with a SHA-256 manifest on
+every launch. A version can enable, independently, player-added content in these categories:
 
-- the instance console and Minecraft logs;
-- the **General** and **Java** settings tabs.
+- `mods`
+- `resourcepacks`
+- `shaderpacks`
 
-Mods, resource packs and shader packs cannot be edited from the launcher. Everything is
-managed server side.
+Categories that are not enabled stay read-only. The base files published by the pack are
+always verified and repaired, so player-added content never replaces or modifies them.
+
+In a Dvarc instance the launcher exposes the instance console and Minecraft logs, plus the
+**General** and **Java** settings tabs. The Minecraft version and loader are fixed by the
+pack, so the version and loader selection pages stay hidden.
 
 ## Building
 
