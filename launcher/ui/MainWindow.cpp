@@ -617,7 +617,7 @@ void MainWindow::repopulateAccountsMenu()
     auto accounts = APPLICATION->accounts();
     MinecraftAccountPtr defaultAccount = accounts->defaultAccount();
 
-    bool canChangeSkin = defaultAccount && (defaultAccount->accountType() == AccountType::MSA) && !defaultAccount->isActive();
+    bool canChangeSkin = defaultAccount && !defaultAccount->isActive();
     ui->actionManageSkins->setEnabled(canChangeSkin);
 
     QString active_profileId = "";
@@ -716,6 +716,7 @@ void MainWindow::defaultAccountChanged()
     repopulateAccountsMenu();
 
     MinecraftAccountPtr account = APPLICATION->accounts()->defaultAccount();
+    ui->actionManageSkins->setEnabled(account && !account->isActive());
 
     // FIXME: this needs adjustment for MSA
     if (account && account->profileName() != "") {
@@ -1343,7 +1344,7 @@ void MainWindow::on_actionManageSkins_triggered()
 {
     auto account = APPLICATION->accounts()->defaultAccount();
 
-    if (account && (account->accountType() == AccountType::MSA) && !account->isActive()) {
+    if (account && !account->isActive()) {
         SkinManageDialog dialog(this, account);
         dialog.exec();
     }

@@ -113,7 +113,8 @@ class DvarcApiClient : public QObject {
 
     /*! Uploads all local assets and selects the requested skin/cape. */
     void syncAppearance(const QString& username, const QStringList& skinPaths, const QStringList& capePaths,
-                        const QString& selectedSkinPath, const QString& selectedCapePath, const QString& selectedModel, Callback callback);
+                        const QString& selectedSkinPath, const QString& selectedCapePath, const QString& selectedModel,
+                        const QStringList& mojangCapePaths, Callback callback);
 
     QStringList bindingConflicts() const { return m_conflicts; }
     void clearBindingConflicts();

@@ -50,7 +50,8 @@
     <bool>false</bool>
    </attribute>
    <addaction name="actionAddInstance"/>
-   <addaction name="separator"/>
+   <addaction name="actionManageSkins"/>
+    <addaction name="separator"/>
    <addaction name="actionFoldersButton"/>
    <addaction name="actionSettings"/>
    <addaction name="actionHelpButton"/>
@@ -283,6 +284,9 @@
    </property>
    <property name="text">
     <string>Manage &amp;Skins...</string>
+   </property>
+   <property name="toolTip">
+    <string>Manage the skin and cape for the selected account.</string>
    </property>
   </action>
   <action name="actionManageAccounts">

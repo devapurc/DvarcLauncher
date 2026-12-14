@@ -70,6 +70,13 @@
            <widget class="QComboBox" name="capeCombo"/>
           </item>
           <item>
+           <widget class="QPushButton" name="capeFileBtn">
+            <property name="text">
+             <string>Import Cape</string>
+            </property>
+           </widget>
+          </item>
+          <item>
            <widget class="QLabel" name="capeImage">
             <property name="text">
              <string/>

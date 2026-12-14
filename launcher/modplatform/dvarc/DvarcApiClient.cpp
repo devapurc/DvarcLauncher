@@ -19,6 +19,7 @@
 #include "DvarcApiClient.h"
 
 #include <QDebug>
+#include <QHash>
 #include <QFile>
 #include <QFileInfo>
 #include <QHttpMultiPart>
@@ -455,52 +456,83 @@ void DvarcApiClient::fetchAppearance(const QString& username, Callback callback)
 
 void DvarcApiClient::syncAppearance(const QString& username, const QStringList& skinPaths, const QStringList& capePaths,
                                     const QString& selectedSkinPath, const QString& selectedCapePath, const QString& selectedModel,
-                                    Callback callback)
+                                    const QStringList& mojangCapePaths, Callback callback)
 {
     struct State {
         QStringList paths;
         QStringList kinds;
+        QStringList mojangCapePaths;
         int index = 0;
         QString selectedSkinHash;
         QString selectedCapeHash;
     };
     auto state = std::make_shared<State>();
-    for (const auto& path : skinPaths) {
-        state->paths.append(path);
-        state->kinds.append("skin");
-    }
-    for (const auto& path : capePaths) {
-        state->paths.append(path);
-        state->kinds.append("cape");
-    }
+    state->mojangCapePaths = mojangCapePaths;
 
-    auto uploadNext = std::make_shared<std::function<void()>>();
-    *uploadNext = [this, state, uploadNext, username, selectedSkinPath, selectedCapePath, selectedModel, callback]() {
-        if (state->index >= state->paths.size()) {
-            selectAppearance(username, state->selectedSkinHash, state->selectedCapeHash, callback);
-            return;
+    auto startSync = std::make_shared<std::function<void(const QHash<QString, QString>&)>>();
+    *startSync = [this, state, username, skinPaths, capePaths, selectedSkinPath, selectedCapePath, selectedModel,
+                  callback](const QHash<QString, QString>& existingMojangCapes) {
+        for (const auto& path : skinPaths) {
+            state->paths.append(path);
+            state->kinds.append("skin");
         }
-        const int index = state->index++;
-        const QString path = state->paths.at(index);
-        const QString kind = state->kinds.at(index);
-        const QString model = kind == "skin" && path == selectedSkinPath ? selectedModel : QString();
-        uploadAppearance(kind, path, QFileInfo(path).completeBaseName(), model,
-                         [state, uploadNext, path, kind, selectedSkinPath, selectedCapePath, callback](const Response& response) {
-                             if (!response.ok) {
-                                 callback(response);
-                                 return;
-                             }
-                             const QString hash = QJsonDocument::fromJson(response.body).object().value("sha256").toString();
-                             if (path == selectedSkinPath && kind == "skin") {
-                                 state->selectedSkinHash = hash;
-                             }
-                             if (path == selectedCapePath && kind == "cape") {
-                                 state->selectedCapeHash = hash;
-                             }
-                             (*uploadNext)();
-                         });
+        for (const auto& path : capePaths) {
+            const auto name = QFileInfo(path).completeBaseName();
+            const bool isMojangCape = state->mojangCapePaths.contains(path);
+            if (isMojangCape && existingMojangCapes.contains(name.toCaseFolded())) {
+                if (path == selectedCapePath) {
+                    state->selectedCapeHash = existingMojangCapes.value(name.toCaseFolded());
+                }
+                continue;
+            }
+            state->paths.append(path);
+            state->kinds.append("cape");
+        }
+
+        auto uploadNext = std::make_shared<std::function<void()>>();
+        *uploadNext = [this, state, uploadNext, username, selectedSkinPath, selectedCapePath, selectedModel, callback]() {
+            if (state->index >= state->paths.size()) {
+                selectAppearance(username, state->selectedSkinHash, state->selectedCapeHash, callback);
+                return;
+            }
+            const int index = state->index++;
+            const QString path = state->paths.at(index);
+            const QString kind = state->kinds.at(index);
+            const QString model = kind == "skin" && path == selectedSkinPath ? selectedModel : QString();
+            uploadAppearance(kind, path, QFileInfo(path).completeBaseName(), model,
+                             [state, uploadNext, path, kind, selectedSkinPath, selectedCapePath, callback](const Response& response) {
+                                 if (!response.ok) {
+                                     callback(response);
+                                     return;
+                                 }
+                                 const QString hash = QJsonDocument::fromJson(response.body).object().value("sha256").toString();
+                                 if (path == selectedSkinPath && kind == "skin") {
+                                     state->selectedSkinHash = hash;
+                                 }
+                                 if (path == selectedCapePath && kind == "cape") {
+                                     state->selectedCapeHash = hash;
+                                 }
+                                 (*uploadNext)();
+                             });
+        };
+        (*uploadNext)();
     };
-    (*uploadNext)();
+
+    fetchAppearance(username, [startSync](const Response& response) {
+        QHash<QString, QString> existingMojangCapes;
+        if (response.ok) {
+            const auto capes = QJsonDocument::fromJson(response.body).object().value("capes").toArray();
+            for (const auto& value : capes) {
+                const auto cape = value.toObject();
+                const auto name = cape.value("name").toString();
+                const auto hash = cape.value("sha256").toString();
+                if (!name.isEmpty() && !hash.isEmpty()) {
+                    existingMojangCapes.insert(name.toCaseFolded(), hash);
+                }
+            }
+        }
+        (*startSync)(existingMojangCapes);
+    });
 }
 
 void DvarcApiClient::fetchMe(Callback callback)

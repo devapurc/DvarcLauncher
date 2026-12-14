@@ -31,6 +31,8 @@
 #include <QMenu>
 #include <QMimeDatabase>
 #include <QPainter>
+#include <QPointer>
+#include <QRegularExpression>
 #include <QUrl>
 
 #include <algorithm>
@@ -260,6 +262,48 @@ void SkinManageDialog::setupCapes()
     }
 }
 
+void SkinManageDialog::on_capeFileBtn_clicked()
+{
+    const auto filter = QMimeDatabase().mimeTypeForName("image/png").filterString();
+    const auto rawPath = QFileDialog::getOpenFileName(this, tr("Select Cape Texture"), QString(), filter);
+    if (rawPath.isEmpty()) {
+        return;
+    }
+
+    QImage image;
+    if (!image.load(rawPath)) {
+        CustomMessageBox::selectable(this, tr("Invalid cape"), tr("The selected file is not a valid PNG image."), QMessageBox::Critical)->show();
+        return;
+    }
+
+    const auto capesDir = FS::PathCombine(m_list.getDir(), "capes");
+    if (!FS::ensureFolderPathExists(capesDir)) {
+        CustomMessageBox::selectable(this, tr("Cape import failed"), tr("Could not create the capes folder."), QMessageBox::Critical)->show();
+        return;
+    }
+
+    auto id = QFileInfo(rawPath).completeBaseName();
+    id.replace(QRegularExpression(QStringLiteral("[^A-Za-z0-9_-]")), QStringLiteral("_"));
+    if (id.isEmpty()) {
+        id = QStringLiteral("cape");
+    }
+    auto target = QDir(capesDir).filePath(id + ".png");
+    int suffix = 2;
+    while (QFileInfo::exists(target)) {
+        target = QDir(capesDir).filePath(QStringLiteral("%1_%2.png").arg(id).arg(suffix++));
+    }
+    if (!image.save(target, "PNG")) {
+        CustomMessageBox::selectable(this, tr("Cape import failed"), tr("Could not save the cape in the local library."), QMessageBox::Critical)->show();
+        return;
+    }
+
+    const auto capeId = QFileInfo(target).completeBaseName();
+    m_capes[capeId] = image;
+    m_capesIdx[capeId] = m_ui->capeCombo->count();
+    m_ui->capeCombo->addItem(previewCape(image, m_ui->elytraCB->isChecked()), capeId, capeId);
+    m_ui->capeCombo->setCurrentIndex(m_capesIdx.value(capeId));
+}
+
 void SkinManageDialog::on_capeCombo_currentIndexChanged(int /*index*/)
 {
     auto id = m_ui->capeCombo->currentData();
@@ -299,11 +343,16 @@ void SkinManageDialog::on_steveBtn_toggled(bool checked)
 
 void SkinManageDialog::accept()
 {
+    if (m_accepting) {
+        return;
+    }
     auto* skin = m_list.skin(m_selectedSkinKey);
     if (!skin) {
         reject();
         return;
     }
+    m_accepting = true;
+    m_ui->buttonBox->button(QDialogButtonBox::Ok)->setEnabled(false);
     auto path = skin->getPath();
 
     auto* dvarc = APPLICATION->dvarcApi();
@@ -314,43 +363,66 @@ void SkinManageDialog::accept()
         for (const auto& cape : capePaths) {
             absoluteCapePaths.append(QDir(capesDir).filePath(cape));
         }
+        QStringList mojangCapePaths;
+        for (const auto& cape : m_acct->accountData()->minecraftProfile.capes) {
+            const auto capePath = QDir(capesDir).filePath(cape.id + ".png");
+            if (absoluteCapePaths.contains(capePath)) {
+                mojangCapePaths.append(capePath);
+            }
+        }
         const auto selectedCape = skin->getCapeId();
         const auto selectedCapePath = selectedCape.isEmpty() ? QString() : QDir(capesDir).filePath(selectedCape + ".png");
+        QPointer<SkinManageDialog> self(this);
         dvarc->syncAppearance(m_acct->profileName(), m_list.skinPaths(), absoluteCapePaths, path, selectedCapePath,
-                              skin->getModelString(), [this, skin](const DvarcApiClient::Response& response) {
+                              skin->getModelString(), mojangCapePaths, [self, skin](const DvarcApiClient::Response& response) {
+                                  if (!self) {
+                                      return;
+                                  }
                                   if (!response.ok) {
-                                      CustomMessageBox::selectable(this, tr("Dvarc appearance"),
-                                                                   tr("Could not synchronize the skin library: %1").arg(response.error),
+                                      self->m_accepting = false;
+                                      self->m_ui->buttonBox->button(QDialogButtonBox::Ok)->setEnabled(true);
+                                      QString details = response.error;
+                                      if (!response.body.isEmpty()) {
+                                          const auto body = QJsonDocument::fromJson(response.body).object();
+                                          const auto message = body.value("message").toString();
+                                          if (!message.isEmpty()) {
+                                              details += QStringLiteral(": ") + message;
+                                          }
+                                      }
+                                      CustomMessageBox::selectable(self, self->tr("Dvarc appearance"),
+                                                                   self->tr("Could not synchronize the skin library: %1\nYou can select another appearance and try again.").arg(details),
                                                                    QMessageBox::Warning)
                                           ->exec();
-                                      reject();
                                       return;
                                   }
 
                                   // Offline accounts have no Mojang endpoint. Their
                                   // Dvarc selection is still fully usable by the mod.
-                                  if (m_acct->accessToken().isEmpty()) {
-                                      QDialog::accept();
+                                  if (self->m_acct->accountType() == AccountType::Offline || self->m_acct->accessToken().isEmpty()) {
+                                      self->m_list.save();
+                                      self->done(QDialog::Accepted);
                                       return;
                                   }
                                   auto selectedCape = skin->getCapeId();
-                                  ProgressDialog prog(this);
-                                  NetJob::Ptr skinUpload{ new NetJob(tr("Change skin"), APPLICATION->network(), 1) };
-                                  skinUpload->addNetAction(makeSkinUploadRequest(m_acct->accessToken(), skin->getPath(), skin->getModelString()));
-                                  const bool ownsCape = std::any_of(m_acct->accountData()->minecraftProfile.capes.cbegin(),
-                                                                    m_acct->accountData()->minecraftProfile.capes.cend(),
+                                  ProgressDialog prog(self);
+                                  NetJob::Ptr skinUpload{ new NetJob(self->tr("Change skin"), APPLICATION->network(), 1) };
+                                  skinUpload->addNetAction(makeSkinUploadRequest(self->m_acct->accessToken(), skin->getPath(), skin->getModelString()));
+                                  const bool ownsCape = std::any_of(self->m_acct->accountData()->minecraftProfile.capes.cbegin(),
+                                                                    self->m_acct->accountData()->minecraftProfile.capes.cend(),
                                                                     [&](const auto& cape) { return cape.id == selectedCape; });
-                                  if (selectedCape != m_acct->accountData()->minecraftProfile.currentCape && ownsCape) {
-                                      skinUpload->addNetAction(makeCapeChangeRequest(m_acct->accessToken(), selectedCape));
+                                  if (selectedCape != self->m_acct->accountData()->minecraftProfile.currentCape && ownsCape) {
+                                      skinUpload->addNetAction(makeCapeChangeRequest(self->m_acct->accessToken(), selectedCape));
                                   }
-                                  skinUpload->addTask(m_acct->refresh().staticCast<Task>());
+                                  skinUpload->addTask(self->m_acct->refresh().staticCast<Task>());
                                   if (prog.execWithTask(skinUpload.get()) != QDialog::Accepted) {
-                                      CustomMessageBox::selectable(this, tr("Skin Upload"), tr("Failed to upload current skin!"), QMessageBox::Warning)->exec();
-                                      reject();
+                                      self->m_accepting = false;
+                                      self->m_ui->buttonBox->button(QDialogButtonBox::Ok)->setEnabled(true);
+                                      CustomMessageBox::selectable(self, self->tr("Skin Upload"), self->tr("Failed to upload current skin!"), QMessageBox::Warning)->exec();
                                       return;
                                   }
-                                  skin->setURL(m_acct->accountData()->minecraftProfile.skin.url);
-                                  QDialog::accept();
+                                  skin->setURL(self->m_acct->accountData()->minecraftProfile.skin.url);
+                                  self->m_list.save();
+                                  self->done(QDialog::Accepted);
                               });
         return;
     }
@@ -386,16 +458,28 @@ void SkinManageDialog::accept()
 
 void SkinManageDialog::on_resetBtn_clicked()
 {
-    if (auto* dvarc = APPLICATION->dvarcApi(); dvarc && m_acct->accessToken().isEmpty() && !m_acct->profileName().isEmpty()) {
-        dvarc->selectAppearance(m_acct->profileName(), QString(), QString(), [this](const DvarcApiClient::Response& response) {
+    if (auto* dvarc = APPLICATION->dvarcApi(); dvarc &&
+        (m_acct->accountType() == AccountType::Offline || m_acct->accessToken().isEmpty()) && !m_acct->profileName().isEmpty()) {
+        QPointer<SkinManageDialog> self(this);
+        dvarc->selectAppearance(m_acct->profileName(), QString(), QString(), [self](const DvarcApiClient::Response& response) {
+            if (!self) {
+                return;
+            }
             if (!response.ok) {
-                CustomMessageBox::selectable(this, tr("Skin Delete"), tr("Failed to reset Dvarc appearance: %1").arg(response.error),
+                self->m_accepting = false;
+                self->m_ui->buttonBox->button(QDialogButtonBox::Ok)->setEnabled(true);
+                CustomMessageBox::selectable(self, self->tr("Skin Delete"), self->tr("Failed to reset Dvarc appearance: %1").arg(response.error),
                                              QMessageBox::Warning)
                     ->exec();
                 return;
             }
-            QDialog::accept();
+            self->m_list.save();
+            self->done(QDialog::Accepted);
         });
+        return;
+    }
+    if (m_acct->accountType() == AccountType::Offline) {
+        done(QDialog::Accepted);
         return;
     }
     ProgressDialog prog(this);
