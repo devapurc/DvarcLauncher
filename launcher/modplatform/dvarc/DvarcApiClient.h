@@ -102,6 +102,19 @@ class DvarcApiClient : public QObject {
      */
     void downloadFile(const QString& url, const QString& path, Callback callback);
 
+    /*! Uploads one local PNG to the token-scoped appearance library. */
+    void uploadAppearance(const QString& kind, const QString& path, const QString& name, const QString& model, Callback callback);
+
+    /*! Selects appearance assets by SHA-256 for one username. Empty hashes clear the selection. */
+    void selectAppearance(const QString& username, const QString& skinSha256, const QString& capeSha256, Callback callback);
+
+    /*! Fetches the token-scoped appearance library and optional account selection. */
+    void fetchAppearance(const QString& username, Callback callback);
+
+    /*! Uploads all local assets and selects the requested skin/cape. */
+    void syncAppearance(const QString& username, const QStringList& skinPaths, const QStringList& capePaths,
+                        const QString& selectedSkinPath, const QString& selectedCapePath, const QString& selectedModel, Callback callback);
+
     QStringList bindingConflicts() const { return m_conflicts; }
     void clearBindingConflicts();
 
@@ -122,6 +135,9 @@ class DvarcApiClient : public QObject {
 
     void requestJson(const QString& path, Callback callback);
     void requestJsonWithToken(const QUrl& url, Callback callback, bool allowTokenRefresh);
+    void requestCustom(const Net::Request::Spec& spec, Callback callback, bool allowTokenRefresh);
+    void uploadAppearanceImpl(const QString& kind, const QString& path, const QString& name, const QString& model,
+                              Callback callback, bool allowTokenRefresh);
     void fetchToken();
 
     void downloadFileImpl(const QUrl& url, const QString& path, Callback callback, bool allowTokenRefresh);

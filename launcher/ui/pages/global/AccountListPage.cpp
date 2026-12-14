@@ -215,7 +215,9 @@ void AccountListPage::updateButtonStates()
     }
     ui->actionRemove->setEnabled(accountIsReady);
     ui->actionSetDefault->setEnabled(accountIsReady);
-    ui->actionManageSkins->setEnabled(accountIsReady && accountIsOnline);
+    // Dvarc appearance storage also supports offline accounts. Online accounts
+    // keep the Mojang controls, while offline accounts use the Dvarc selection.
+    ui->actionManageSkins->setEnabled(accountIsReady && (accountIsOnline || APPLICATION->dvarcApi() != nullptr));
     ui->actionRefresh->setEnabled(accountIsReady && accountIsOnline);
 
     if (m_accounts->defaultAccount().get() == nullptr) {

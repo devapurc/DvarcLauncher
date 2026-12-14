@@ -318,6 +318,17 @@ int SkinList::getSkinIndex(const QString& key) const
     return -1;
 }
 
+QStringList SkinList::skinPaths() const
+{
+    QStringList paths;
+    for (const auto& skin : m_skinList) {
+        if (skin.isValid() && !skin.getPath().isEmpty()) {
+            paths.append(skin.getPath());
+        }
+    }
+    return paths;
+}
+
 const SkinModel* SkinList::skin(const QString& key) const
 {
     int idx = getSkinIndex(key);

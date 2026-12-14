@@ -19,6 +19,10 @@
 #include "DvarcApiClient.h"
 
 #include <QDebug>
+#include <QFile>
+#include <QFileInfo>
+#include <QHttpMultiPart>
+#include <QHttpPart>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QNetworkAccessManager>
@@ -28,6 +32,7 @@
 #include <memory>
 
 #include "net/RawHeaderProxy.h"
+#include "net/ByteArraySink.h"
 #include "settings/SettingsObject.h"
 
 namespace {
@@ -283,6 +288,219 @@ void DvarcApiClient::requestJsonWithToken(const QUrl& url, Callback callback, bo
         }
         callback(response);
     });
+}
+
+void DvarcApiClient::requestCustom(const Net::Request::Spec& spec, Callback callback, bool allowTokenRefresh)
+{
+    auto action = Net::Request::makeCustomRequest(spec);
+    auto sink = std::make_unique<Net::ByteArraySink>();
+    auto* body = sink->output();
+    action->setSink(std::move(sink));
+    auto job = makeShared<NetJob>(QString("Dvarc::%1 %2").arg(spec.method.toString(), spec.url.path()), m_network);
+    action->enableAutoRetry(false);
+    job->setAskRetry(false);
+
+    auto headers = std::make_unique<Net::RawHeaderProxy>();
+    headers->addHeader(QByteArrayLiteral(TOKEN_HEADER), m_token.toUtf8());
+    if (spec.method == Net::HttpMethod::Put) {
+        headers->addHeader(QByteArrayLiteral("Content-Type"), QByteArrayLiteral("application/json"));
+    }
+    action->addHeaderProxy(std::move(headers));
+    job->addNetAction(action);
+
+    auto jobPtr = job.get();
+    auto actionPtr = action.get();
+    m_activeJobs.append(job);
+    connect(job.get(), &NetJob::succeeded, this, [this, jobPtr, actionPtr, body, callback, allowTokenRefresh, spec]() {
+        QMetaObject::invokeMethod(this, [this, jobPtr, actionPtr, body, callback, allowTokenRefresh, spec]() mutable {
+            const int status = replyStatus(actionPtr);
+            const QByteArray responseBody = *body;
+            releaseJob(jobPtr);
+            if (status == 401 && allowTokenRefresh) {
+                clearToken();
+                ensureToken([this, spec, callback](bool ok) {
+                    if (!ok) {
+                        Response failed;
+                        failed.status = 401;
+                        failed.error = tr("The Dvarc API token is no longer valid");
+                        callback(failed);
+                        return;
+                    }
+                    requestCustom(spec, callback, false);
+                });
+                return;
+            }
+            Response response;
+            response.status = status;
+            response.ok = isSuccess(status);
+            response.body = responseBody;
+            if (!response.ok) {
+                response.error = statusText(status, QString());
+            }
+            callback(response);
+        }, Qt::QueuedConnection);
+    });
+    connect(job.get(), &NetJob::failed, this, [this, jobPtr, actionPtr, body, callback, allowTokenRefresh, spec](const QString& reason) {
+        QMetaObject::invokeMethod(this, [this, jobPtr, actionPtr, body, callback, allowTokenRefresh, spec, reason]() mutable {
+            const int status = replyStatus(actionPtr);
+            const QByteArray responseBody = *body;
+            releaseJob(jobPtr);
+            if (status == 401 && allowTokenRefresh) {
+                clearToken();
+                ensureToken([this, spec, callback](bool ok) {
+                    if (!ok) {
+                        Response failed;
+                        failed.status = 401;
+                        failed.error = tr("The Dvarc API token is no longer valid");
+                        callback(failed);
+                        return;
+                    }
+                    requestCustom(spec, callback, false);
+                });
+                return;
+            }
+            Response response;
+            response.status = status;
+            response.body = responseBody;
+            response.error = statusText(status, reason);
+            callback(response);
+        }, Qt::QueuedConnection);
+    });
+    job->start();
+}
+
+void DvarcApiClient::uploadAppearance(const QString& kind, const QString& path, const QString& name, const QString& model,
+                                      Callback callback)
+{
+    ensureToken([this, kind, path, name, model, callback](bool ok) {
+        if (!ok) {
+            Response response;
+            response.status = 401;
+            response.error = tr("Could not obtain a Dvarc API token");
+            callback(response);
+            return;
+        }
+        uploadAppearanceImpl(kind, path, name, model, callback, true);
+    });
+}
+
+void DvarcApiClient::uploadAppearanceImpl(const QString& kind, const QString& path, const QString& name, const QString& model,
+                                          Callback callback, bool allowTokenRefresh)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) {
+        Response response;
+        response.error = tr("Could not open appearance file");
+        callback(response);
+        return;
+    }
+    const QByteArray image = file.readAll();
+    const QString endpoint = kind.compare("cape", Qt::CaseInsensitive) == 0 ? "/api/v1/appearance/capes" : "/api/v1/appearance/skins";
+    Net::Request::MultiPartFactory factory = [image, path, name, model]() -> std::expected<QHttpMultiPart*, QString> {
+        auto* multipart = new QHttpMultiPart(QHttpMultiPart::FormDataType);
+        QHttpPart imagePart;
+        imagePart.setHeader(QNetworkRequest::ContentDispositionHeader,
+                            QString("form-data; name=\"file\"; filename=\"%1\"").arg(QFileInfo(path).fileName()));
+        imagePart.setHeader(QNetworkRequest::ContentTypeHeader, "image/png");
+        imagePart.setBody(image);
+        multipart->append(imagePart);
+        if (!name.isEmpty()) {
+            QHttpPart namePart;
+            namePart.setHeader(QNetworkRequest::ContentDispositionHeader, "form-data; name=\"name\"");
+            namePart.setBody(name.toUtf8());
+            multipart->append(namePart);
+        }
+        if (!model.isEmpty()) {
+            QHttpPart modelPart;
+            modelPart.setHeader(QNetworkRequest::ContentDispositionHeader, "form-data; name=\"model\"");
+            modelPart.setBody(model.toUtf8());
+            multipart->append(modelPart);
+        }
+        return multipart;
+    };
+    requestCustom({ .method = Net::HttpMethod::Post, .url = apiUrl(endpoint), .data = std::move(factory) }, callback, allowTokenRefresh);
+}
+
+void DvarcApiClient::selectAppearance(const QString& username, const QString& skinSha256, const QString& capeSha256, Callback callback)
+{
+    ensureToken([this, username, skinSha256, capeSha256, callback](bool ok) {
+        if (!ok) {
+            Response response;
+            response.status = 401;
+            response.error = tr("Could not obtain a Dvarc API token");
+            callback(response);
+            return;
+        }
+        QJsonObject object;
+        object.insert("username", username);
+        object.insert("skinSha256", skinSha256.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(skinSha256));
+        object.insert("capeSha256", capeSha256.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(capeSha256));
+        Net::Request::Spec spec{ .method = Net::HttpMethod::Put,
+                                 .url = apiUrl("/api/v1/appearance/selection"),
+                                 .data = QJsonDocument(object).toJson(QJsonDocument::Compact) };
+        requestCustom(spec, callback, true);
+    });
+}
+
+void DvarcApiClient::fetchAppearance(const QString& username, Callback callback)
+{
+    QUrl url = apiUrl("/api/v1/appearance");
+    QUrlQuery query;
+    if (!username.isEmpty()) {
+        query.addQueryItem("username", username);
+    }
+    url.setQuery(query);
+    requestJsonWithToken(url, callback, true);
+}
+
+void DvarcApiClient::syncAppearance(const QString& username, const QStringList& skinPaths, const QStringList& capePaths,
+                                    const QString& selectedSkinPath, const QString& selectedCapePath, const QString& selectedModel,
+                                    Callback callback)
+{
+    struct State {
+        QStringList paths;
+        QStringList kinds;
+        int index = 0;
+        QString selectedSkinHash;
+        QString selectedCapeHash;
+    };
+    auto state = std::make_shared<State>();
+    for (const auto& path : skinPaths) {
+        state->paths.append(path);
+        state->kinds.append("skin");
+    }
+    for (const auto& path : capePaths) {
+        state->paths.append(path);
+        state->kinds.append("cape");
+    }
+
+    auto uploadNext = std::make_shared<std::function<void()>>();
+    *uploadNext = [this, state, uploadNext, username, selectedSkinPath, selectedCapePath, selectedModel, callback]() {
+        if (state->index >= state->paths.size()) {
+            selectAppearance(username, state->selectedSkinHash, state->selectedCapeHash, callback);
+            return;
+        }
+        const int index = state->index++;
+        const QString path = state->paths.at(index);
+        const QString kind = state->kinds.at(index);
+        const QString model = kind == "skin" && path == selectedSkinPath ? selectedModel : QString();
+        uploadAppearance(kind, path, QFileInfo(path).completeBaseName(), model,
+                         [state, uploadNext, path, kind, selectedSkinPath, selectedCapePath, callback](const Response& response) {
+                             if (!response.ok) {
+                                 callback(response);
+                                 return;
+                             }
+                             const QString hash = QJsonDocument::fromJson(response.body).object().value("sha256").toString();
+                             if (path == selectedSkinPath && kind == "skin") {
+                                 state->selectedSkinHash = hash;
+                             }
+                             if (path == selectedCapePath && kind == "cape") {
+                                 state->selectedCapeHash = hash;
+                             }
+                             (*uploadNext)();
+                         });
+    };
+    (*uploadNext)();
 }
 
 void DvarcApiClient::fetchMe(Callback callback)

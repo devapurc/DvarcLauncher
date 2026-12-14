@@ -55,6 +55,7 @@ class SkinList : public QAbstractListModel {
     void stopWatching();
 
     QString getDir() const { return m_dir.absolutePath(); }
+    QStringList skinPaths() const;
     void save();
     int getSelectedAccountSkin();
 
