@@ -33,6 +33,7 @@
 #include <QPainter>
 #include <QPointer>
 #include <QRegularExpression>
+#include <QProgressDialog>
 #include <QUrl>
 
 #include <algorithm>
@@ -388,9 +389,19 @@ void SkinManageDialog::accept()
             }
         }
         const auto selectedCapePath = selectedCape.isEmpty() ? QString() : QDir(capesDir).filePath(selectedCape + ".png");
+        auto* syncProgress = new QProgressDialog(tr("Uploading skin and applying selection..."), QString(), 0, 0, this);
+        syncProgress->setWindowTitle(tr("Dvarc appearance"));
+        syncProgress->setCancelButton(nullptr);
+        syncProgress->setWindowModality(Qt::WindowModal);
+        syncProgress->setMinimumDuration(0);
+        syncProgress->show();
         QPointer<SkinManageDialog> self(this);
         dvarc->syncAppearance(m_acct->profileName(), m_list.skinPaths(), absoluteCapePaths, path, selectedCapePath,
-                              skin->getModelString(), mojangCapePaths, [self, skin, mojangAccount, selectedCape](const DvarcApiClient::Response& response) {
+                              skin->getModelString(), mojangCapePaths, [self, skin, mojangAccount, selectedCape, syncProgress](const DvarcApiClient::Response& response) {
+                                  if (syncProgress) {
+                                      syncProgress->close();
+                                      syncProgress->deleteLater();
+                                  }
                                   if (!self) {
                                       return;
                                   }
@@ -420,7 +431,7 @@ void SkinManageDialog::accept()
                                       return;
                                   }
                                   ProgressDialog prog(self);
-                                  NetJob::Ptr skinUpload{ new NetJob(self->tr("Change skin"), APPLICATION->network(), 1) };
+                                  NetJob::Ptr skinUpload{ new NetJob(self->tr("Uploading skin and applying selection"), APPLICATION->network(), 1) };
                                   skinUpload->addNetAction(makeSkinUploadRequest(mojangAccount->accessToken(), skin->getPath(), skin->getModelString()));
                                   const bool ownsCape = mojangAccount->accountData()->minecraftProfile.capes.contains(selectedCape);
                                   if (selectedCape != mojangAccount->accountData()->minecraftProfile.currentCape && ownsCape) {
@@ -453,7 +464,7 @@ void SkinManageDialog::accept()
     }
 
     ProgressDialog prog(this);
-    NetJob::Ptr skinUpload{ new NetJob(tr("Change skin"), APPLICATION->network(), 1) };
+    NetJob::Ptr skinUpload{ new NetJob(tr("Uploading skin and applying selection"), APPLICATION->network(), 1) };
 
     skinUpload->addNetAction(makeSkinUploadRequest(mojangAccount->accessToken(), skin->getPath(), skin->getModelString()));
 
