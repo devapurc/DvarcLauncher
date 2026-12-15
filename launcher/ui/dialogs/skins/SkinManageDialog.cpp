@@ -44,6 +44,7 @@
 #include "settings/SettingsObject.h"
 
 #include "minecraft/auth/Parsers.h"
+#include "minecraft/auth/AccountList.h"
 #include "minecraft/skins/SkinList.h"
 #include "minecraft/skins/SkinModel.h"
 #include "minecraft/skins/SkinRequests.h"
@@ -354,6 +355,21 @@ void SkinManageDialog::accept()
     m_accepting = true;
     m_ui->buttonBox->button(QDialogButtonBox::Ok)->setEnabled(false);
     auto path = skin->getPath();
+    const auto selectedCape = skin->getCapeId();
+    MinecraftAccountPtr mojangAccount;
+    for (int i = 0; i < APPLICATION->accounts()->count(); ++i) {
+        const auto account = APPLICATION->accounts()->at(i);
+        if (account->accountType() != AccountType::MSA || account->isActive() || account->accessToken().isEmpty()) {
+            continue;
+        }
+        if (!mojangAccount) {
+            mojangAccount = account;
+        }
+        if (!selectedCape.isEmpty() && account->accountData()->minecraftProfile.capes.contains(selectedCape)) {
+            mojangAccount = account;
+            break;
+        }
+    }
 
     auto* dvarc = APPLICATION->dvarcApi();
     if (dvarc && !m_acct->profileName().isEmpty()) {
@@ -364,17 +380,17 @@ void SkinManageDialog::accept()
             absoluteCapePaths.append(QDir(capesDir).filePath(cape));
         }
         QStringList mojangCapePaths;
-        for (const auto& cape : m_acct->accountData()->minecraftProfile.capes) {
+        auto* capeAccount = mojangAccount ? mojangAccount.get() : m_acct.get();
+        for (const auto& cape : capeAccount->accountData()->minecraftProfile.capes) {
             const auto capePath = QDir(capesDir).filePath(cape.id + ".png");
             if (absoluteCapePaths.contains(capePath)) {
                 mojangCapePaths.append(capePath);
             }
         }
-        const auto selectedCape = skin->getCapeId();
         const auto selectedCapePath = selectedCape.isEmpty() ? QString() : QDir(capesDir).filePath(selectedCape + ".png");
         QPointer<SkinManageDialog> self(this);
         dvarc->syncAppearance(m_acct->profileName(), m_list.skinPaths(), absoluteCapePaths, path, selectedCapePath,
-                              skin->getModelString(), mojangCapePaths, [self, skin](const DvarcApiClient::Response& response) {
+                              skin->getModelString(), mojangCapePaths, [self, skin, mojangAccount, selectedCape](const DvarcApiClient::Response& response) {
                                   if (!self) {
                                       return;
                                   }
@@ -396,39 +412,33 @@ void SkinManageDialog::accept()
                                       return;
                                   }
 
-                                  // Offline accounts have no Mojang endpoint. Their
-                                  // Dvarc selection is still fully usable by the mod.
-                                  if (self->m_acct->accountType() == AccountType::Offline || self->m_acct->accessToken().isEmpty()) {
+                                  // Dvarc selection is complete. If any usable online account
+                                  // exists, also update its Mojang profile.
+                                  if (!mojangAccount) {
                                       self->m_list.save();
                                       self->done(QDialog::Accepted);
                                       return;
                                   }
-                                  auto selectedCape = skin->getCapeId();
                                   ProgressDialog prog(self);
                                   NetJob::Ptr skinUpload{ new NetJob(self->tr("Change skin"), APPLICATION->network(), 1) };
-                                  skinUpload->addNetAction(makeSkinUploadRequest(self->m_acct->accessToken(), skin->getPath(), skin->getModelString()));
-                                  const bool ownsCape = std::any_of(self->m_acct->accountData()->minecraftProfile.capes.cbegin(),
-                                                                    self->m_acct->accountData()->minecraftProfile.capes.cend(),
-                                                                    [&](const auto& cape) { return cape.id == selectedCape; });
-                                  if (selectedCape != self->m_acct->accountData()->minecraftProfile.currentCape && ownsCape) {
-                                      skinUpload->addNetAction(makeCapeChangeRequest(self->m_acct->accessToken(), selectedCape));
+                                  skinUpload->addNetAction(makeSkinUploadRequest(mojangAccount->accessToken(), skin->getPath(), skin->getModelString()));
+                                  const bool ownsCape = mojangAccount->accountData()->minecraftProfile.capes.contains(selectedCape);
+                                  if (selectedCape != mojangAccount->accountData()->minecraftProfile.currentCape && ownsCape) {
+                                      skinUpload->addNetAction(makeCapeChangeRequest(mojangAccount->accessToken(), selectedCape));
                                   }
-                                  skinUpload->addTask(self->m_acct->refresh().staticCast<Task>());
+                                  skinUpload->addTask(mojangAccount->refresh().staticCast<Task>());
                                   if (prog.execWithTask(skinUpload.get()) != QDialog::Accepted) {
                                       self->m_accepting = false;
                                       self->m_ui->buttonBox->button(QDialogButtonBox::Ok)->setEnabled(true);
                                       CustomMessageBox::selectable(self, self->tr("Skin Upload"), self->tr("Failed to upload current skin!"), QMessageBox::Warning)->exec();
                                       return;
                                   }
-                                  skin->setURL(self->m_acct->accountData()->minecraftProfile.skin.url);
+                                  skin->setURL(mojangAccount->accountData()->minecraftProfile.skin.url);
                                   self->m_list.save();
                                   self->done(QDialog::Accepted);
                               });
         return;
     }
-
-    ProgressDialog prog(this);
-    NetJob::Ptr skinUpload{ new NetJob(tr("Change skin"), APPLICATION->network(), 1) };
 
     if (!QFile::exists(path)) {
         CustomMessageBox::selectable(this, tr("Skin Upload"), tr("Skin file does not exist!"), QMessageBox::Warning)->exec();
@@ -436,24 +446,31 @@ void SkinManageDialog::accept()
         return;
     }
 
-    skinUpload->addNetAction(makeSkinUploadRequest(m_acct->accessToken(), skin->getPath(), skin->getModelString()));
-
-    auto selectedCape = skin->getCapeId();
-    const bool ownsCape = std::any_of(m_acct->accountData()->minecraftProfile.capes.cbegin(),
-                                      m_acct->accountData()->minecraftProfile.capes.cend(),
-                                      [&](const auto& cape) { return cape.id == selectedCape; });
-    if (selectedCape != m_acct->accountData()->minecraftProfile.currentCape && ownsCape) {
-        skinUpload->addNetAction(makeCapeChangeRequest(m_acct->accessToken(), selectedCape));
+    if (!mojangAccount) {
+        m_list.save();
+        done(QDialog::Accepted);
+        return;
     }
 
-    skinUpload->addTask(m_acct->refresh().staticCast<Task>());
+    ProgressDialog prog(this);
+    NetJob::Ptr skinUpload{ new NetJob(tr("Change skin"), APPLICATION->network(), 1) };
+
+    skinUpload->addNetAction(makeSkinUploadRequest(mojangAccount->accessToken(), skin->getPath(), skin->getModelString()));
+
+    const bool ownsCape = mojangAccount->accountData()->minecraftProfile.capes.contains(selectedCape);
+    if (selectedCape != mojangAccount->accountData()->minecraftProfile.currentCape && ownsCape) {
+        skinUpload->addNetAction(makeCapeChangeRequest(mojangAccount->accessToken(), selectedCape));
+    }
+
+    skinUpload->addTask(mojangAccount->refresh().staticCast<Task>());
     if (prog.execWithTask(skinUpload.get()) != QDialog::Accepted) {
         CustomMessageBox::selectable(this, tr("Skin Upload"), tr("Failed to upload skin!"), QMessageBox::Warning)->exec();
         reject();
         return;
     }
-    skin->setURL(m_acct->accountData()->minecraftProfile.skin.url);
-    QDialog::accept();
+    skin->setURL(mojangAccount->accountData()->minecraftProfile.skin.url);
+    m_list.save();
+    done(QDialog::Accepted);
 }
 
 void SkinManageDialog::on_resetBtn_clicked()
