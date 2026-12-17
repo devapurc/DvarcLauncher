@@ -57,9 +57,11 @@ bool isSafeRelativePath(const QString& root, const QString& path)
     if (path.isEmpty() || path.startsWith('/') || path.startsWith('\\') || path.contains("..")) {
         return false;
     }
-    const QString base = QDir(root).absolutePath();
-    const QString target = QDir(base).absoluteFilePath(path);
-    return target.startsWith(base + QDir::separator());
+    const QString base = QDir::cleanPath(QDir(root).absolutePath());
+    const QString target = QDir::cleanPath(QDir(base).absoluteFilePath(path));
+    const QString relative = QDir(base).relativeFilePath(target);
+    return !relative.isEmpty() && relative != QStringLiteral(".") && relative != QStringLiteral("..") &&
+           !relative.startsWith(QStringLiteral("../")) && !QDir::isAbsolutePath(relative);
 }
 
 QList<DvarcFile> findDamagedFiles(const QString& root, const QList<DvarcFile>& files)

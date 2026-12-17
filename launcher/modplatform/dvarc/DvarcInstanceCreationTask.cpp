@@ -101,9 +101,11 @@ bool DvarcInstanceCreationTask::isSafeRelativePath(const QString& path) const
     if (path.isEmpty() || path.startsWith('/') || path.startsWith('\\') || path.contains("..")) {
         return false;
     }
-    const QString root = QDir(gameRoot()).absolutePath();
-    const QString target = QDir(root).absoluteFilePath(path);
-    return target.startsWith(root + QDir::separator());
+    const QString root = QDir::cleanPath(QDir(gameRoot()).absolutePath());
+    const QString target = QDir::cleanPath(QDir(root).absoluteFilePath(path));
+    const QString relative = QDir(root).relativeFilePath(target);
+    return !relative.isEmpty() && relative != QStringLiteral(".") && relative != QStringLiteral("..") &&
+           !relative.startsWith(QStringLiteral("../")) && !QDir::isAbsolutePath(relative);
 }
 
 void DvarcInstanceCreationTask::executeTask()
