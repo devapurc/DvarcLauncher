@@ -895,7 +895,7 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
         }
 
         m_settings->registerSetting("MetaRefreshOnLaunch", true);
-        m_settings->registerSetting("CloseAfterLaunch", false);
+        m_settings->registerSetting("CloseAfterLaunch", true);
         m_settings->registerSetting("QuitAfterGameStop", false);
 
         m_settings->registerSetting("Env", "{}");
